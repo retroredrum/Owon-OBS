@@ -71,6 +71,7 @@ struct owon_ble {
 
 	int connected;
 	int notifying;
+	int resolve_attempts;
 };
 
 /* ------------------------------------------------------------------ */
@@ -434,6 +435,45 @@ static int start_notify(owon_ble_t *b)
 /* Connection state machine                                            */
 /* ------------------------------------------------------------------ */
 
+static int device_services_resolved(owon_ble_t *b)
+{
+	GError *err = NULL;
+	GVariant *inner;
+	int resolved;
+
+	GVariant *r = g_dbus_connection_call_sync(
+		b->conn, "org.bluez", b->device_path,
+		"org.freedesktop.DBus.Properties", "Get",
+		g_variant_new("(ss)", "org.bluez.Device1", "ServicesResolved"),
+		G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, 3000, NULL, &err);
+	if (!r) {
+		if (err)
+			g_error_free(err);
+		return 0;
+	}
+	inner = g_variant_get_variant(g_variant_get_child_value(r, 0));
+	resolved = g_variant_get_boolean(inner);
+	g_variant_unref(inner);
+	g_variant_unref(r);
+	return resolved;
+}
+
+static void disconnect_device(owon_ble_t *b)
+{
+	GError *err = NULL;
+
+	if (!b->device_path[0])
+		return;
+	GVariant *r = g_dbus_connection_call_sync(
+		b->conn, "org.bluez", b->device_path, "org.bluez.Device1",
+		"Disconnect", NULL, NULL, G_DBUS_CALL_FLAGS_NONE, 5000, NULL,
+		&err);
+	if (r)
+		g_variant_unref(r);
+	if (err)
+		g_error_free(err);
+}
+
 static void ble_ensure(owon_ble_t *b)
 {
 	if (b->connected && b->notifying)
@@ -459,7 +499,28 @@ static void ble_ensure(owon_ble_t *b)
 			return;
 		}
 		b->connected = 1;
+		b->resolve_attempts = 0;
 		LOG("connected to %s", b->device_path);
+	}
+
+	/*
+	 * BlueZ resolves GATT services asynchronously after Connect. Calling
+	 * StartNotify too early returns org.bluez.Error.NotSupported, so wait
+	 * until ServicesResolved is true (and force a clean reconnect if it
+	 * never resolves).
+	 */
+	if (!device_services_resolved(b)) {
+		if (++b->resolve_attempts > 5) {
+			LOG("services never resolved, reconnecting");
+			disconnect_device(b);
+			b->connected = 0;
+			b->char_path[0] = '\0';
+			b->resolve_attempts = 0;
+		} else {
+			LOG("waiting for services to be resolved...");
+		}
+		schedule_retry(b);
+		return;
 	}
 
 	if (!b->char_path[0] && wait_char(b) != 0) {
@@ -471,7 +532,12 @@ static void ble_ensure(owon_ble_t *b)
 	subscribe_signals(b);
 
 	if (!b->notifying) {
+		LOG("starting notifications on %s", b->char_path);
 		if (start_notify(b) != 0) {
+			/* hard reset so the next retry reconnects cleanly */
+			disconnect_device(b);
+			b->connected = 0;
+			b->char_path[0] = '\0';
 			schedule_retry(b);
 			return;
 		}
@@ -495,7 +561,7 @@ static void schedule_retry(owon_ble_t *b)
 {
 	if (!b->running || b->retry_id)
 		return;
-	b->retry_id = g_timeout_add_seconds(3, retry_cb, b);
+	b->retry_id = g_timeout_add(2000, retry_cb, b);
 }
 
 /* ------------------------------------------------------------------ */
