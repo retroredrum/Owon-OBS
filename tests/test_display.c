@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define PANELS 5
+#define PANELS 7
 
 static void panel(uint8_t *rgb, int W, int H, int row, const uint8_t *rgba)
 {
@@ -42,43 +42,52 @@ int main(int argc, char **argv)
 	uint8_t *rgb = calloc((size_t)W * H * 3 * PANELS, 1);
 	owon_measurement m;
 	const uint8_t f_ohms[] = { 0x2a, 0xf1, 0x04, 0x00, 0xaf, 0x08 };
+	const uint8_t f_ua[] = { 0x91, 0xf0, 0x04, 0x00, 0x01, 0x00 };
+	const uint8_t f_temp[] = { 0x20, 0xf2, 0x00, 0x00, 0x15, 0x00 };
+	const uint8_t f_hfe[] = { 0x20, 0xf3, 0x00, 0x00, 0x91, 0x00 };
 	FILE *f;
 
-	/* 1: ohms + HOLD + MIN + battery ok */
+	/* 0: ohms (kΩ) + HOLD + MIN */
 	owon_decode(f_ohms, 6, &m);
 	m.hold = 1;
 	m.min = 1;
 	owon_display_render(&m, 1, &cfg, rgba);
 	panel(rgb, W, H, 0, rgba);
 
-	/* 2: DC V + AUTO */
-	memset(&m, 0, sizeof(m));
-	snprintf(m.value, sizeof(m.value), "12.34");
-	snprintf(m.unit, sizeof(m.unit), "DC V");
-	m.auto_range = 1;
+	/* 1: DC µA */
+	owon_decode(f_ua, 6, &m);
 	owon_display_render(&m, 1, &cfg, rgba);
 	panel(rgb, W, H, 1, rgba);
 
-	/* 3: diode icon + low battery */
-	memset(&m, 0, sizeof(m));
-	snprintf(m.value, sizeof(m.value), "0.612");
-	snprintf(m.unit, sizeof(m.unit), "Diode");
-	m.low_battery = 1;
+	/* 2: temperature (°C) */
+	owon_decode(f_temp, 6, &m);
 	owon_display_render(&m, 1, &cfg, rgba);
 	panel(rgb, W, H, 2, rgba);
 
-	/* 4: continuity icon + REL */
+	/* 3: hFE + low battery */
+	owon_decode(f_hfe, 6, &m);
+	m.low_battery = 1;
+	owon_display_render(&m, 1, &cfg, rgba);
+	panel(rgb, W, H, 3, rgba);
+
+	/* 4: diode icon + "V" */
+	memset(&m, 0, sizeof(m));
+	snprintf(m.value, sizeof(m.value), "0.612");
+	snprintf(m.unit, sizeof(m.unit), "Diode");
+	owon_display_render(&m, 1, &cfg, rgba);
+	panel(rgb, W, H, 4, rgba);
+
+	/* 5: continuity icon + Ω + REL */
 	memset(&m, 0, sizeof(m));
 	snprintf(m.value, sizeof(m.value), "0.001");
 	snprintf(m.unit, sizeof(m.unit), "Continuity");
 	m.rel = 1;
 	owon_display_render(&m, 1, &cfg, rgba);
-	panel(rgb, W, H, 3, rgba);
+	panel(rgb, W, H, 5, rgba);
 
-	/* 5: offline */
-	memset(&m, 0, sizeof(m));
+	/* 6: offline */
 	owon_display_render(NULL, 0, &cfg, rgba);
-	panel(rgb, W, H, 4, rgba);
+	panel(rgb, W, H, 6, rgba);
 
 	f = fopen(out, "wb");
 	if (!f) {

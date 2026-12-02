@@ -11,7 +11,7 @@
 #include <string.h>
 
 void owon_unit_string(char *dst, size_t dst_len, int function, int scale,
-		      int measurement)
+		      int measurement, int is_open)
 {
 	const char *s = "???";
 
@@ -42,8 +42,7 @@ void owon_unit_string(char *dst, size_t dst_len, int function, int scale,
 		s = "NCV";
 		break;
 	case OWON_MODE_OHMS:
-		if (measurement == OWON_INF_OPEN)
-			s = "Ohms Open";
+		if (is_open)         s = "Ohms Open";
 		else if (scale == 4) s = "Ohms";
 		else if (scale == 5) s = "K Ohms";
 		else if (scale == 6) s = "M Ohms";
@@ -55,11 +54,10 @@ void owon_unit_string(char *dst, size_t dst_len, int function, int scale,
 		else                 s = "??Farads";
 		break;
 	case OWON_MODE_DIODE:
-		s = (measurement == OWON_INF_OPEN) ? "Diode Open" : "Diode";
+		s = is_open ? "Diode Open" : "Diode";
 		break;
 	case OWON_MODE_CONTINUITY:
-		s = (measurement == OWON_INF_OPEN) ? "Continuity Open"
-						   : "Continuity Closed";
+		s = is_open ? "Continuity Open" : "Continuity Closed";
 		break;
 	case OWON_MODE_FREQUENCY:
 		s = "Hz";
@@ -82,6 +80,7 @@ void owon_unit_string(char *dst, size_t dst_len, int function, int scale,
 	}
 
 	snprintf(dst, dst_len, "%s", s);
+	(void)measurement;
 }
 
 int owon_decode(const uint8_t *d, size_t len, owon_measurement *out)
@@ -147,7 +146,7 @@ int owon_decode(const uint8_t *d, size_t len, owon_measurement *out)
 		snprintf(out->value, sizeof(out->value), "%s", fixed);
 
 	owon_unit_string(out->unit, sizeof(out->unit), out->function, out->scale,
-			 out->measurement);
+			 out->measurement, out->is_open);
 
 	snprintf(out->display, sizeof(out->display), "%s %s", out->value,
 		 out->unit);

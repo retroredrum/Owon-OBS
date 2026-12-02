@@ -70,6 +70,6 @@ int owon_decode(const uint8_t *bytes, size_t len, owon_measurement *out);
  * (Mirrors funct_to_string() from the reference implementation.)
  */
 void owon_unit_string(char *dst, size_t dst_len, int function, int scale,
-		      int measurement);
+		      int measurement, int is_open);
 
 #endif /* OWON_PROTOCOL_H */

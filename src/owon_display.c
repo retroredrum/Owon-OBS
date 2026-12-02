@@ -213,20 +213,64 @@ static void draw_ohm_icon(canvas_t *c, int x, int y, int w, int h,
 	}
 }
 
+/* extra glyphs not present in the base 8x8 font */
+#define SYM_MU  0x01
+#define SYM_DEG 0x02
+#define SYM_OHM 0x03
+static const unsigned char sym_mu[8] = { 0x00, 0x00, 0x33, 0x33, 0x33, 0x33, 0x6E, 0x03 };
+static const unsigned char sym_deg[8] = { 0x0C, 0x12, 0x12, 0x0C, 0x00, 0x00, 0x00, 0x00 };
+static const unsigned char sym_ohm[8] = { 0x00, 0x3C, 0x66, 0x66, 0x66, 0x66, 0xC3, 0xC3 };
+
 static void draw_glyph(canvas_t *c, int x, int y, int s, owon_rgba col,
 		       unsigned char ch)
 {
+	const unsigned char *bmp;
 	int row, bit;
 
-	if (ch < 0x20 || ch > 0x7f)
-		ch = '?';
+	if (ch == SYM_MU)
+		bmp = sym_mu;
+	else if (ch == SYM_DEG)
+		bmp = sym_deg;
+	else if (ch == SYM_OHM)
+		bmp = sym_ohm;
+	else {
+		if (ch < 0x20 || ch > 0x7f)
+			ch = '?';
+		bmp = font8x8_basic[ch];
+	}
+
 	for (row = 0; row < 8; row++) {
-		unsigned char bits = font8x8_basic[ch][row];
+		unsigned char bits = bmp[row];
 		for (bit = 0; bit < 8; bit++)
 			if (bits & (1 << bit))
 				fill_rect(c, x + bit * s, y + row * s, s, s,
 					  col);
 	}
+}
+
+/* Turn an ASCII unit into a display string with real symbols. */
+static void unit_glyphs(const char *in, char *out, size_t n)
+{
+	if (!strcmp(in, "Deg C"))
+		snprintf(out, n, "%cC", SYM_DEG);
+	else if (!strcmp(in, "Deg F"))
+		snprintf(out, n, "%cF", SYM_DEG);
+	else if (!strcmp(in, "Ohms"))
+		snprintf(out, n, "%c", SYM_OHM);
+	else if (!strcmp(in, "K Ohms"))
+		snprintf(out, n, "k%c", SYM_OHM);
+	else if (!strcmp(in, "M Ohms"))
+		snprintf(out, n, "M%c", SYM_OHM);
+	else if (!strcmp(in, "??Ohms"))
+		snprintf(out, n, "??%c", SYM_OHM);
+	else if (!strcmp(in, "uA"))
+		snprintf(out, n, "%cA", SYM_MU);
+	else if (!strcmp(in, "uF"))
+		snprintf(out, n, "%cF", SYM_MU);
+	else if (!strcmp(in, "HFE"))
+		snprintf(out, n, "hFE");
+	else
+		snprintf(out, n, "%s", in);
 }
 
 static int text_width(const char *t, int s)
@@ -334,7 +378,7 @@ void owon_display_render(const owon_measurement *m, int online,
 	int margin, top_h, value_col_w;
 	int dh, dw, dotw, gap;
 	const char *value;
-	char mode[16] = "", unit[24] = "";
+	char mode[16] = "", unit[24] = "", unit_disp[24] = "";
 	char flags[64] = "";
 	int has_mode = 0, unit_icon = 0; /* 0 text, 1 diode, 2 continuity */
 	int total_w, n, i, x, y;
@@ -386,6 +430,7 @@ void owon_display_render(const owon_measurement *m, int online,
 		unit_icon = 1;
 	else if (!strncmp(unit, "Continuity", 10))
 		unit_icon = 2;
+	unit_glyphs(unit, unit_disp, sizeof(unit_disp));
 
 	value = (online && m) ? m->value : "----";
 	digit_col = cfg->digit;
@@ -441,8 +486,8 @@ void owon_display_render(const owon_measurement *m, int online,
 		else if (unit_icon == 2)
 			uw = icon_h + gap2 + icon_h; /* continuity + ohm */
 		else
-			uw = (cfg->show_unit && unit[0])
-				     ? text_width(unit, us)
+			uw = (cfg->show_unit && unit_disp[0])
+				     ? text_width(unit_disp, us)
 				     : 0;
 	}
 	value_col_w = iw - 2 * margin - (uw ? uw + margin : 0);
@@ -549,12 +594,12 @@ void owon_display_render(const owon_measurement *m, int online,
 			draw_ohm_icon(&c, ix + icon_h + gap2, iy, icon_h,
 				      icon_h, label);
 		}
-	} else if (cfg->show_unit && unit[0]) {
+	} else if (cfg->show_unit && unit_disp[0]) {
 		int ts = us;
-		while (ts > 1 && text_width(unit, ts) > iw - 2 * margin)
+		while (ts > 1 && text_width(unit_disp, ts) > iw - 2 * margin)
 			ts--;
-		draw_text(&c, iw - margin - text_width(unit, ts),
-			  ih - margin - 8 * ts, ts, label, unit);
+		draw_text(&c, iw - margin - text_width(unit_disp, ts),
+			  ih - margin - 8 * ts, ts, label, unit_disp);
 	}
 
 	/* low-battery icon (only when needed), in the text color */

@@ -21,6 +21,13 @@ B35T+ / B41T+** connecté en **Bluetooth BLE**, sous la forme d'un panneau
 - Ne dépend que du **cœur de libobs** + **GIO** (déjà utilisé par OBS) :
   pas de Qt, pas de shader précompilé → compatible **OBS 30 / 31 / 32**.
 
+## Modes gérés
+
+V DC/mV, A DC/AC (A / mA / µA), Ω (Ω / kΩ / MΩ), diode, continuité,
+capacité (nF / µF), fréquence (Hz), rapport cyclique (%), température (°C / °F),
+hFE, NCV. Les unités utilisent les vrais symboles **µ**, **°** et **Ω**, et les
+modes diode/continuité ont leurs **icônes** (▶| + V, ondes + Ω).
+
 ## Pré-requis
 
 - Linux avec BlueZ (`bluetoothctl` fonctionnel).
