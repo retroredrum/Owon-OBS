@@ -1,5 +1,9 @@
 # Owon Multimeter — plugin OBS
 
+[![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/retroredrum/Owon-OBS/releases/latest)
+[![OBS 30/31/32](https://img.shields.io/badge/OBS-30%20%7C%2031%20%7C%2032-informational)](https://obsproject.com)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 Affiche en direct dans une scène OBS les mesures d'un multimètre **Owon
 B35T+ / B41T+** connecté en **Bluetooth BLE**, sous la forme d'un panneau
 « écran bleuté 7 segments » inspiré de l'afficheur d'origine.
